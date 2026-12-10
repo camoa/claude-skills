@@ -1017,22 +1017,24 @@ case "$sub" in
       cat)
         cat "$(cpath "${2-}")" 2>/dev/null
         exit $? ;;
-      vendor/bin/php-security-linter)
+      vendor/bin/php-sl)
         # psl:           ran, emitted nothing (trips the missing-report arm)
         # psl_127:       VALID empty report + exit 127 — only the exit-status arm sees
-        #                this, so it is what pins fail_from=126
-        # psl_find_ex1:  exit 1 carrying REAL findings. php-security-linter's exit table
-        #                is unverified, so 1 must be read as "it ran and found things",
+        #                this, so it pins that the exit status is read at all
+        # psl_find_ex1:  exit 1 carrying REAL findings. php-sl exits 1 when it finds
+        #                something, so 1 must be read as "it ran and found things",
         #                NOT as a failure. This is the assertion that stops someone
         #                harmonising the threshold down to 1 and converting every real
         #                finding into a fake tool failure.
         [ "${STUB_FAIL_TOOL:-}" = "psl" ] && exit 1
-        if [ "${STUB_FAIL_TOOL:-}" = "psl_127" ]; then printf '{"files":{}}\n'; exit 127; fi
-        if [ "${STUB_FAIL_TOOL:-}" = "psl_find_ex1" ]; then
-          printf '{"files":{"web/modules/custom/m/a.php":{"messages":[{"type":"ERROR","line":7,"message":"eval() on user input","source":"Security.Eval"}]}}}\n'
+        if [ "${STUB_FAIL_TOOL:-}" = "psl_127" ]; then printf '%s\n' '{"version":"2.1.0","runs":[{"results":[]}]}'; exit 127; fi
+        # One run per directory (`--path <dir>`), so the finding is reported for the
+        # modules run only and its path is relative to that directory.
+        if [ "${STUB_FAIL_TOOL:-}" = "psl_find_ex1" ] && [ "${3##*/modules/}" = custom ]; then
+          printf '{"version":"2.1.0","runs":[{"results":[{"ruleId":"Security.Eval","level":"error","message":{"text":"eval() on user input"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"m/a.php"},"region":{"startLine":7}}}]}]}]}\n'
           exit 1
         fi
-        printf '{"files":{}}\n'; exit 0 ;;
+        printf '%s\n' '{"version":"2.1.0","runs":[{"results":[]}]}'; exit 0 ;;
       vendor/bin/psalm)
         # psalm writes to --report=<path>, not stdout. A present psalm that leaves no
         # report is a FAILED run, so the stub must produce one or the clean scenario
@@ -8510,7 +8512,7 @@ AA_PSALM=1 run_aa "$AA_W1" > /dev/null
 # Scoped to what psalm is told to READ. The ignore list below it is AA1b's subject, and
 # folding the two into one expected string would make either assertion satisfiable by
 # moving a directory between the sections.
-AA_DIRS=$(sed -n '/<projectFiles>/,/<ignoreFiles>/p' "$AA_W1/psalm.xml" 2>/dev/null \
+AA_DIRS=$(sed -n '/<projectFiles>/,/<ignoreFiles/p' "$AA_W1/psalm.xml" 2>/dev/null \
   | grep -o 'name="[^"]*"' | paste -sd, - | tr -d '\n')
 assert_eq "[security] the generated psalm.xml points at the layout that was detected" \
   'name="docroot/modules/custom",name="docroot/themes/custom"' "$AA_DIRS"
@@ -8520,7 +8522,7 @@ assert_eq "[security] the generated psalm.xml points at the layout that was dete
 # pattern greps, semgrep's --exclude, and this — and only the greps shipped. This file
 # outlives the run that wrote it, so a config that scans somebody else's bundled code
 # keeps doing it long after the gate is fixed. Asserted on the FILE, for that reason.
-AA_IGNORED=$(sed -n '/<ignoreFiles>/,/<\/ignoreFiles>/p' "$AA_W1/psalm.xml" 2>/dev/null \
+AA_IGNORED=$(sed -n '/<ignoreFiles/,/<\/ignoreFiles>/p' "$AA_W1/psalm.xml" 2>/dev/null \
   | grep -o 'name="[^"]*"' | paste -sd, - | tr -d '\n')
 assert_eq "[security] the generated psalm.xml ignores the vendored trees under both paths" \
   'name="vendor",name="docroot/modules/custom/*/vendor",name="docroot/themes/custom/*/vendor",name="docroot/modules/custom/*/node_modules",name="docroot/themes/custom/*/node_modules"' \
@@ -8950,8 +8952,8 @@ case "${1-}" in
     case "${2-}" in
       # Nothing is ever in the project's own vendor/bin. That IS the fixture: a correct
       # install of an `isolated` tool puts nothing there.
-      vendor/bin/psalm|vendor/bin/php-security-linter) exit 1 ;;
-      vendor-bin/psalm/vendor/bin/psalm|vendor-bin/php-security-linter/vendor/bin/php-security-linter)
+      vendor/bin/psalm|vendor/bin/php-sl) exit 1 ;;
+      vendor-bin/psalm/vendor/bin/psalm|vendor-bin/php-security-linter/vendor/bin/php-sl)
         [ "${STUB_ISOLATED:-0}" = 1 ] && exit 0 || exit 1 ;;
       psalm.xml) exit 1 ;;
     esac
@@ -8962,11 +8964,14 @@ case "${1-}" in
   cat)   shift; cat "$(cpath "${1-}")" 2>/dev/null; exit 0 ;;
   drush)    printf '[]\n'; exit 0 ;;
   composer) printf '{"advisories":{}}\n'; exit 0 ;;
-  vendor-bin/php-security-linter/vendor/bin/php-security-linter)
+  vendor-bin/php-security-linter/vendor/bin/php-sl)
     # Findings on stdout, captured by a host-side redirection — which is why this one
-    # works the same wherever it was resolved.
-    printf '{"files":{"web/modules/custom/m/A.php":{"messages":[{"type":"ERROR","source":"Sec.Eval","line":3,"message":"eval() on user input"}]}}}\n'
-    exit 0 ;;
+    # works the same wherever it was resolved. $3 is the --path directory.
+    if [ "${3##*/modules/}" = custom ]; then
+      printf '{"version":"2.1.0","runs":[{"results":[{"ruleId":"Sec.Eval","level":"error","message":{"text":"eval() on user input"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"m/A.php"},"region":{"startLine":3}}}]}]}]}\n'
+      exit 1
+    fi
+    printf '%s\n' '{"version":"2.1.0","runs":[{"results":[]}]}'; exit 0 ;;
   vendor-bin/psalm/vendor/bin/psalm)
     shift
     rep=""
@@ -9006,7 +9011,7 @@ chmod +x "$AHSTUB/composer"
 # dirs. If either ever did, "installed nowhere" would silently stop being true and the
 # absent direction would pass for the wrong reason.
 AH_LEAK=""
-for t in psalm php-security-linter; do
+for t in psalm php-sl; do
   if PATH="/usr/bin:/bin" command -v "$t" >/dev/null 2>&1; then
     AH_LEAK="${AH_LEAK}${AH_LEAK:+,}${t}"
   fi
@@ -9070,7 +9075,7 @@ assert_eq "[AH] the security gate sources the shared resolver" "yes" \
 assert_eq "[AH] and defines no resolver of its own" "0" \
   "$(grep -c '^resolve_analyzer()' "$SEC" || true)"
 assert_eq "[AH] no hardcoded vendor/bin probe survives in it" "0" \
-  "$(grep -cE 'ddev exec (test -f )?vendor/bin/(psalm|php-security-linter)' "$SEC" || true)"
+  "$(grep -cE 'ddev exec (test -f )?vendor/bin/(psalm|php-sl)' "$SEC" || true)"
 
 # ── AF. an unmeasured gate reaches the aggregate (criterion 3) ───────────────
 echo ""
@@ -10388,11 +10393,11 @@ if [[ -f "$CQTINSTALL" ]]; then
     "$([[ -f "$G_RESOLVER" ]] && echo yes || echo no)"
   G_FN=$(sed -n '/^resolve_analyzer()/,/^}/p' "$G_RESOLVER" 2>/dev/null)
   assert_eq "[IN-G] resolve_analyzer knows the vendor-bin location" "yes" \
-    "$(u_has "$G_FN" 'vendor-bin/$tool/vendor/bin/$tool')"
-  G_ORDER=$(grep -nE 'vendor/bin/\$tool|vendor-bin/\$tool|command -v "\$tool"|COMPOSER_GLOBAL_BIN' <<< "$G_FN" | cut -d: -f1 | tr '\n' ' ')
-  G_POS_PROJECT=$(grep -n 'ddev exec test -f "vendor/bin/\$tool"' <<< "$G_FN" | head -1 | cut -d: -f1)
+    "$(u_has "$G_FN" 'vendor-bin/$tool/vendor/bin/$bin')"
+  G_ORDER=$(grep -nE 'vendor/bin/\$bin|vendor-bin/\$tool|command -v "\$bin"|COMPOSER_GLOBAL_BIN' <<< "$G_FN" | cut -d: -f1 | tr '\n' ' ')
+  G_POS_PROJECT=$(grep -n 'ddev exec test -f "vendor/bin/\$bin"' <<< "$G_FN" | head -1 | cut -d: -f1)
   G_POS_BIN=$(grep -n 'vendor-bin/\$tool' <<< "$G_FN" | head -1 | cut -d: -f1)
-  G_POS_PATH=$(grep -n 'command -v "\$tool"' <<< "$G_FN" | head -1 | cut -d: -f1)
+  G_POS_PATH=$(grep -n 'command -v "\$bin"' <<< "$G_FN" | head -1 | cut -d: -f1)
   assert_eq "[IN-G] vendor-bin is looked up second: after the project's own vendor/bin, before the host PATH" "yes" \
     "$([[ -n "$G_POS_PROJECT" && -n "$G_POS_BIN" && -n "$G_POS_PATH" && "$G_POS_PROJECT" -lt "$G_POS_BIN" && "$G_POS_BIN" -lt "$G_POS_PATH" ]] \
        && echo yes || echo "no (project=$G_POS_PROJECT bin=$G_POS_BIN path=$G_POS_PATH; order line numbers: $G_ORDER)")"

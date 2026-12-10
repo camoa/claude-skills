@@ -42,10 +42,20 @@
 >
     <autoloader>vendor/autoload.php</autoloader>
 
+    <fileExtensions>
+        <extension name=".php" />
+        <extension name=".module" />
+        <extension name=".install" />
+        <extension name=".inc" />
+        <extension name=".profile" />
+        <extension name=".theme" />
+        <extension name=".engine" />
+    </fileExtensions>
+
     <projectFiles>
         <directory name="{{MODULES_PATH}}" />
         <directory name="{{THEMES_PATH}}" />
-        <ignoreFiles>
+        <ignoreFiles allowMissingFiles="true">
             <!--
               Somebody else's code, vendored into this tree. The same list the placed
               phpstan.neon excludes, and for the same reason: excluding our source hides

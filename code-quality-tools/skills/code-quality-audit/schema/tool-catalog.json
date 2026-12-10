@@ -225,7 +225,7 @@
       "scope": "isolated",
       "scope_reason": "Pattern-matches source against OWASP/CIS rules without resolving it. Only security-check.sh runs it.",
       "packages": [{ "name": "yousha/php-security-linter", "constraint": "^3.1" }],
-      "bin": "php-security-linter",
+      "bin": "php-sl",
       "required_when": null,
       "consent_gated": false,
       "allow_plugins": []

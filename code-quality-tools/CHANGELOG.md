@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.11.1] - 2026-12-09
+
+### Fixed
+
+- **The Drupal gate did not read `.module`, `.install` and the other Drupal PHP files with Semgrep or Psalm.** An `eval($_GET[...])` in a `.module` file passed. Those files now get a second Semgrep pass with `--scan-unknown-extensions`, keeping PHP and generic results only, because the flag applies every language's rules to them. The generated `psalm.xml` and the template list them in `<fileExtensions>`.
+- **Failed Security Review checks were reported as passed.** The gate filtered on `.result == "fail"`; Security Review 3.x returns `status: "failed"` with a `message`.
+- **PHP Security Linter never ran.** `yousha/php-security-linter` ships `bin/php-sl`, which takes `--path <directory>` and writes text or SARIF. The catalog, the resolver, the gate and the CI template expected a `php-security-linter` binary with a `scan` command, which the package does not provide. It reads `*.php` files only.
+- **The `psalm.xml` written by the gate did not load** when `web/themes/custom` or a `*/vendor` folder was missing. A `psalm.xml` already written by an earlier version is not rewritten: delete it to get the new one.
+
 ## [3.11.0] - 2026-09-06
 
 ### Fixed

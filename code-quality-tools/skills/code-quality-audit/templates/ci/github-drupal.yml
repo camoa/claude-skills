@@ -141,9 +141,11 @@ jobs:
 
       - name: PHP Security Linter (OWASP/CIS)
         run: |
-          ddev exec vendor-bin/php-security-linter/vendor/bin/php-security-linter scan \
-            web/modules/custom web/themes/custom \
-            --format=github
+          # php-sl takes one directory per run; findings in one must not skip the other.
+          rc=0
+          ddev exec vendor/bin/php-sl --path web/modules/custom || rc=1
+          ddev exec vendor/bin/php-sl --path web/themes/custom || rc=1
+          exit $rc
         continue-on-error: true
 
       - name: Drush Security Advisories
