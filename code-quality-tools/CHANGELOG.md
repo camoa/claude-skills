@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The `psalm.xml` written by the gate did not load** when `web/themes/custom` or a `*/vendor` folder was missing. Both custom directories are now always listed with `allowMissingFiles`, so a theme added later is scanned. With neither directory, Psalm is reported as not run.
 - **Psalm never ran on a project set up by the installer.** The `psalm.xml` template passed the autoloader as an `<autoloader>` element, which Psalm rejects; it is an attribute of `<psalm>`. A `psalm.xml` already written by an earlier version is not rewritten: delete it, or run the installer again.
 - **The installer could not install the isolated tools.** `composer config extra.bamarni-bin.forward-command true` writes the string `"true"`, which `bamarni/composer-bin-plugin` 1.9.1 refuses, so every `composer bin` call failed. The installer, the CI template and the docs now pass `--json`.
+- **The installer's project batch did not install on a fresh Drupal 11.** `drupal/core-dev` needs `-W`, which can move locked packages, and `roave/security-advisories` refuses a PHP with an advisory, which took the whole batch down. The batch now runs with `-W` and, when it fails, is retried one package at a time. The run still ends in failure for the refused package.
 
 ## [3.11.0] - 2026-09-06
 

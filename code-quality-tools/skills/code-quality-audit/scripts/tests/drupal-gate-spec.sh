@@ -136,6 +136,26 @@ PLAN="$(cd "$TMP" && source "${ROOT}/core/cqt-config.sh" && cqt_config_derive dr
   | PATH="$TMP/bin:$PATH" bash "${ROOT}/core/cqt-install.sh" --config - --dry-run 2>&1)"
 assert_eq "forward-command is written as a boolean" "yes" \
   "$(grep -qF 'composer config --json extra.bamarni-bin.forward-command true' <<< "$PLAN" && echo yes || echo no)"
+assert_eq "the project batch may update locked packages" "yes" \
+  "$(grep -F 'drupal/core-dev' <<< "$PLAN" | grep -qF -- ' -W ' && echo yes || echo no)"
+
+# A composer that refuses any command naming roave, as it does on a PHP with an advisory.
+mkdir -p "$TMP/refuse" "$TMP/inst"
+cat > "$TMP/refuse/composer" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$STUB_LOG"
+case "$*" in require*roave/*) exit 1 ;; esac
+exit 0
+STUB
+printf '#!/usr/bin/env bash\nexit 1\n' > "$TMP/refuse/ddev"
+chmod +x "$TMP/refuse/composer" "$TMP/refuse/ddev"
+INST_RC=0
+(cd "$TMP/inst" && source "${ROOT}/core/cqt-config.sh" && cqt_config_derive drupal web \
+  | PATH="$TMP/refuse:$PATH" STUB_LOG="$TMP/inst/stub.log" bash "${ROOT}/core/cqt-install.sh" --config - \
+) > "$TMP/inst/out.txt" 2>&1 || INST_RC=$?
+assert_eq "a refused package does not keep the others out" "yes" \
+  "$(grep -E '^require .*drupal/core-dev' "$TMP/inst/stub.log" | grep -qvF 'roave/' && echo yes || echo no)"
+assert_eq "and the install still reports the failure" "1" "$INST_RC"
 
 echo "Results: ${PASS} passed, ${FAIL} failed"
 [ "$FAIL" -eq 0 ]
