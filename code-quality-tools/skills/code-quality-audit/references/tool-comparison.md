@@ -228,7 +228,7 @@ ddev composer require --dev \
 # Install the isolated-scope tools: one bin namespace each, so their dependency trees
 # never have to agree with the site's.
 ddev composer require --dev bamarni/composer-bin-plugin:^1.9
-ddev composer config extra.bamarni-bin.forward-command true
+ddev composer config --json extra.bamarni-bin.forward-command true
 ddev composer bin phpmd require --dev phpmd/phpmd:^2.15
 ddev composer bin phpcpd require --dev systemsdk/phpcpd:^9.0
 
@@ -289,9 +289,9 @@ while two of its six rows had gone wrong, and nothing said which rows had been r
 | `grumphp` | phpro/grumphp | `^2.0` | 2.23.0 (2026-07-22) | `~8.2.0 \|\| ~8.3.0 \|\| ~8.4.0 \|\| ~8.5.0` | 2026-08-28 |
 | `phpmd` | phpmd/phpmd | `^2.15` | 2.15.0 (2023-12-11) | `>=5.3.9` | 2026-08-28 |
 | `phpcpd` | systemsdk/phpcpd | `^9.0` | 9.0.0 (2026-03-08) | `>=8.4` | 2026-08-28 |
-| `php-security-linter` | yousha/php-security-linter | `^3.1` | 3.1.8.6 (2026-08-17) | `>=8.2` | 2026-08-28 |
+| `php-security-linter` | yousha/php-security-linter | `^3.2` | 3.2.0.7 (2026-11-25) | `>=8.0` | 2026-12-10 |
 | `psalm` | vimeo/psalm | `^6.0` | 6.16.1 (2026-03-19) | `~8.1.31 \|\| ~8.2.27 \|\| ~8.3.16 \|\| ~8.4.3 \|\| ~8.5.0` | 2026-08-28 |
-<!-- END GENERATED: tool-versions sha256:f5cd7953d654e4eaac74de74e1178a3eee7690f2d0140375945f2aea10ce52a3 -->
+<!-- END GENERATED: tool-versions sha256:e28f2dfccc96af18a25c0560c1ae40d8fcce21c4b94ee0957d9737fa18a7a006 -->
 
 > **Note**: `mglaman/drupal-check` cannot be installed into a project this skill
 > configures. Its 1.5.0 `composer.json` declares `mglaman/phpstan-drupal ^1.0.0` and

@@ -127,7 +127,7 @@ Drupal as plain PHP and exiting 0.
 | `grumphp` | phpro/grumphp ^2.0 | project | hooks |
 | `phpmd` | phpmd/phpmd ^2.15 | isolated | quality |
 | `phpcpd` | systemsdk/phpcpd ^9.0 | isolated | quality |
-| `php-security-linter` | yousha/php-security-linter ^3.1 | isolated | security |
+| `php-security-linter` | yousha/php-security-linter ^3.2 | isolated | security |
 | `psalm` | vimeo/psalm ^6.0 | isolated | security |
 | `eslint` | eslint<br>eslint-config-next<br>@typescript-eslint/eslint-plugin<br>eslint-plugin-react-hooks<br>eslint-config-prettier<br>eslint-plugin-security<br>eslint-plugin-no-secrets | project | static-analysis |
 | `jest` | jest<br>@jest/globals<br>jest-environment-jsdom<br>@testing-library/react<br>@testing-library/jest-dom | project | testing |
@@ -142,7 +142,7 @@ Drupal as plain PHP and exiting 0.
 | `gitleaks` | _(no package; installed on the machine)_ | machine | security |
 | `pcov` | _(no package; installed on the machine)_ | machine | testing |
 | `inotifywait` | _(no package; installed on the machine)_ | machine | quality |
-<!-- END GENERATED: tool-catalog sha256:3c367422135b955d16c22dde78bf133b8e630bbec4a68fad5fd965f6aeb7b7b7 -->
+<!-- END GENERATED: tool-catalog sha256:9956983705228daadd89712909fae4dceabed23f64f09ce9ad13442c2039161c -->
 
 `scope` is assigned by a stated rule, not per tool taste:
 

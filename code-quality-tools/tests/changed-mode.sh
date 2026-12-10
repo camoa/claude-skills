@@ -460,16 +460,16 @@ case "$1" in
                 printf '{"results":[{"path":"%s","start":{"line":3},"extra":{"severity":"WARNING","message":"test medium finding","metadata":{},"fix":null}}]}\n' "${files[0]:-unknown}"
                 exit 0
                 ;;
-            vendor/bin/php-security-linter)
-                shift   # drop binary
-                shift   # drop 'scan'
-                files=()
-                for a in "$@"; do
-                    case "$a" in --*) ;; *) files+=("$a") ;; esac
-                done
-                printf 'PSL_SCOPE: %s\n' "${files[*]}" >> "$LOG"
-                printf '{"files":{"%s":{"messages":[{"type":"WARNING","source":"Test.Rule","line":5,"message":"test psl medium"}]}}}\n' "${files[0]:-unknown}"
-                exit 0
+            vendor/bin/php-sl)
+                # --path <dir>: report the first .php there and an unchanged neighbour.
+                dir="$3"
+                printf 'PSL_SCOPE: %s\n' "$dir" >> "$LOG"
+                file=$(cd "$dir" && ls ./*.php 2>/dev/null | head -1)
+                printf '{"version":"2.1.0","runs":[{"results":['
+                printf '{"ruleId":"Test.Rule","level":"warning","message":{"text":"test psl medium"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"%s"},"region":{"startLine":5}}}]},' "${file#./}"
+                printf '{"ruleId":"Test.Rule","level":"warning","message":{"text":"not changed"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"Neighbour.php"},"region":{"startLine":1}}}]}'
+                printf ']}]}\n'
+                exit 1
                 ;;
             composer)
                 # Only `ddev exec composer audit` can report findings. `ddev composer`
@@ -479,7 +479,7 @@ case "$1" in
                     *)     exit 0 ;;
                 esac
                 ;;
-            test) exit 0 ;;   # 'test -f vendor/bin/php-security-linter' → installed
+            test) exit 0 ;;   # 'test -f vendor/bin/php-sl' → installed
             grep) shift; grep "$@" ;;
             *) exit 0 ;;
         esac
@@ -567,7 +567,8 @@ SECURITY_SCRIPT="${DRUPAL_SCRIPTS}/security-check.sh"
     scope_ok=true
     # The custom file must be in scope
     grep -q "web/modules/custom/test_mod/src/Service.php" <<< "$SEMGREP_SCOPE" || scope_ok=false
-    grep -q "web/modules/custom/test_mod/src/Service.php" <<< "$PSL_SCOPE" || scope_ok=false
+    [ "$PSL_SCOPE" = "PSL_SCOPE: web/modules/custom/test_mod/src" ] || scope_ok=false
+    grep -q "Neighbour.php" "${RDIR}/security-report.json" && scope_ok=false
     # vendor + yml must NOT be in scope
     grep -q "vendor/foo/Bar.php" <<< "$SEMGREP_SCOPE" && scope_ok=false
     grep -q "config/install/x.yml" <<< "$SEMGREP_SCOPE" && scope_ok=false
@@ -1091,7 +1092,7 @@ case "$1" in
             semgrep)
                 if [ "${2:-}" = "--version" ]; then exit 0; fi
                 echo '{"results":[]}'; exit 0 ;;
-            test) exit 1 ;;                  # `test -f vendor/bin/php-security-linter` → absent
+            test) exit 1 ;;                  # `test -f vendor/bin/php-sl` → absent
             grep) shift; grep "$@" 2>/dev/null; exit 0 ;;
             *) exit 0 ;;
         esac

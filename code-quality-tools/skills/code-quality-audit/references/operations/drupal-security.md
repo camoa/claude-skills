@@ -42,7 +42,7 @@ The audit performs 10 complementary security checks:
 - **Type:** PHPCS security rules
 - **Coverage:** OWASP Top 10 + CIS benchmarks
 - **Status:** ✅ 3.1.8.6 released 2026-08-17; repository not archived (checked 2026-08-28)
-- **Installation:** `ddev composer bin php-security-linter require --dev yousha/php-security-linter:^3.1` (isolated scope — see below)
+- **Installation:** `ddev composer bin php-security-linter require --dev yousha/php-security-linter:^3.2` (isolated scope — see below)
 
 ### 4. Psalm Taint Analysis
 - **Type:** Dataflow analysis
@@ -137,10 +137,10 @@ have to agree with the site's. The plugin prerequisite is installed once.
 
 ```bash
 ddev composer require --dev bamarni/composer-bin-plugin:^1.9
-ddev composer config extra.bamarni-bin.forward-command true
+ddev composer config --json extra.bamarni-bin.forward-command true
 
 # PHP Security Linter
-ddev composer bin php-security-linter require --dev yousha/php-security-linter:^3.1
+ddev composer bin php-security-linter require --dev yousha/php-security-linter:^3.2
 ```
 
 ### Recommended Tools

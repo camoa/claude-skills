@@ -115,11 +115,11 @@
       "note": "The maintained fork of the archived sebastian/phpcpd. 9.0.0 raised the floor to PHP 8.4; the 8.3 line requires 8.3."
     },
     "yousha/php-security-linter": {
-      "version": "3.1.8.6",
-      "released": "2026-08-17",
-      "php": ">=8.2",
+      "version": "3.2.0.7",
+      "released": "2026-11-25",
+      "php": ">=8.0",
       "abandoned": false,
-      "checked": "2026-08-28"
+      "checked": "2026-12-10"
     },
     "vimeo/psalm": {
       "version": "6.16.1",

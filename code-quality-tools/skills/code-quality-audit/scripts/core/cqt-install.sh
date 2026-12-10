@@ -175,11 +175,21 @@ stage_allow_plugins() {
 # roave/security-advisories arrives as :dev-master rather than unconstrained — the bare
 # form at setup.md:77 has no stable version to resolve to and takes the whole batch down
 # with it.
+#
+# -W because drupal/core-dev shares packages the site has locked.
 stage_project() {
+    local spec failed_before="${FAILED}"
     [ "${#PROJECT_SPECS[@]}" -gt 0 ] || return 0
     printf -- '-- project scope\n'
     if [ "${IS_PHP}" -eq 1 ]; then
-        pkg "${COMPOSER_CMD[@]}" require --dev --no-interaction "${PROJECT_SPECS[@]}"
+        if ! pkg "${COMPOSER_CMD[@]}" require --dev --no-interaction -W "${PROJECT_SPECS[@]}"; then
+            # One by one, only the refused package is missing and the run still fails.
+            printf '%b[INFO]%b retrying one package at a time\n' "$YELLOW" "$NC"
+            FAILED="${failed_before}"
+            for spec in "${PROJECT_SPECS[@]}"; do
+                pkg "${COMPOSER_CMD[@]}" require --dev --no-interaction -W "${spec}"
+            done
+        fi
     else
         pkg "${NPM_CMD[@]}" install --save-dev "${PROJECT_SPECS[@]}"
     fi
@@ -201,7 +211,7 @@ stage_isolated() {
     printf -- '-- isolated scope\n'
     pkg "${COMPOSER_CMD[@]}" require --dev --no-interaction \
         "${ISOLATION_PKG}${ISOLATION_CONSTRAINT:+:${ISOLATION_CONSTRAINT}}"
-    pkg "${COMPOSER_CMD[@]}" config "${ISOLATION_FORWARD}" true
+    pkg "${COMPOSER_CMD[@]}" config --json "${ISOLATION_FORWARD}" true
     for spec in "${ISOLATED_SPECS[@]}"; do
         [ -n "${spec}" ] || continue
         id="${spec%%:*}"

@@ -96,6 +96,36 @@ while IFS= read -r _cqt_ex; do
     [ -n "$_cqt_ex" ] && SEMGREP_EXCLUDES+=("--exclude=${_cqt_ex}")
 done < <(cqt_vendor_excludes)
 
+# Semgrep does not know that .module, .install and the other Drupal extensions are PHP.
+# It reads them only when each file is named with --scan-unknown-extensions, and then
+# applies the rules of every language, so only PHP and generic results are kept.
+#
+# semgrep_add_drupal_files <report>, custom file list on stdin (named files bypass
+# --exclude). Sets SEMGREP_EXIT when this pass fails, so it cannot read as clean.
+semgrep_add_drupal_files() {
+    local report="$1" extra="$1.drupal" rc f files=()
+    while IFS= read -r f; do
+        files+=("$f")
+    done < <(grep -E '\.(module|install|inc|profile|theme|engine)$')
+    [ "$SEMGREP_EXIT" -eq 0 ] && [ "${#files[@]}" -gt 0 ] || return 0
+
+    local cmd=(semgrep scan --config=auto --scan-unknown-extensions --json)
+    [ "$SEMGREP_RUNNER" = "container" ] && cmd=(ddev exec "${cmd[@]}")
+    set +e
+    "${cmd[@]}" "${files[@]}" > "$extra" 2>/dev/null
+    rc=$?
+    set -e
+    if [ "$rc" -ne 0 ] || ! jq -s '.[1].results as $more
+            | .[0] | .results += [$more[] | select(.check_id | test("^(php|generic)\\."))]
+            | .results |= unique_by([.check_id, .path, .start])' \
+            "$report" "$extra" > "$report.merged" 2>/dev/null; then
+        SEMGREP_EXIT=$(( rc > 0 ? rc : 1 ))
+    else
+        mv "$report.merged" "$report"
+    fi
+    rm -f "$extra" "$report.merged"
+}
+
 # Serialise a bash array to a JSON string array (empty array → []).
 to_json_array() {
     if [ "$#" -eq 0 ]; then
@@ -103,6 +133,46 @@ to_json_array() {
     else
         printf '%s\n' "$@" | jq -R -s 'split("\n") | map(select(length > 0))' 2>/dev/null || echo "[]"
     fi
+}
+
+# php-sl takes one directory per run, reads only *.php, and writes SARIF with paths
+# relative to that directory. psl_scan <exclude-list> <dir>... runs PHPCS_SEC_CMD on
+# each, merges the runs into PHPCS_SECURITY_JSON with project-relative paths and sets
+# PHPCS_ISSUES. Exit status of php-sl: 0 clean, 1 findings, 2 usage, 3 fatal, 4 partial.
+psl_scan() {
+    local exclude="$1" dir run="${PHPCS_SECURITY_JSON}.run" rc
+    shift
+    echo '{"version":"2.1.0","runs":[]}' > "$PHPCS_SECURITY_JSON"
+    PHPCS_SEC_EXIT=0
+    PHPCS_ISSUES="[]"
+    for dir in "$@"; do
+        set +e
+        "${PHPCS_SEC_CMD[@]}" --path "$dir" --format=sarif --exclude="$exclude" 2>/dev/null > "$run"
+        rc=$?
+        set -e
+        resolve_tool_result "$run" "$rc" 2 '[.runs[].results[]] | length'
+        if [ "$TOOL_FAILED" -eq 1 ] || ! jq -s --arg root "${dir%/}" '
+                (.[1].runs | map(.results[].locations[0].physicalLocation.artifactLocation.uri
+                    |= ($root + "/" + . | ltrimstr("./")))) as $new
+                | .[0] | .runs += $new' "$PHPCS_SECURITY_JSON" "$run" > "$run.merged"; then
+            TOOL_FAILED=1
+            PHPCS_SEC_EXIT=$rc
+            break
+        fi
+        mv "$run.merged" "$PHPCS_SECURITY_JSON"
+    done
+    rm -f "$run" "$run.merged"
+    [ "$TOOL_FAILED" -eq 1 ] && return 0
+
+    PHPCS_ISSUES=$(jq '[.runs[].results[] | {
+        category: ("PHPCS Security - " + (.ruleId // "Unknown")),
+        severity: (if .level == "error" then "high" elif .level == "warning" then "medium" else "low" end),
+        file: .locations[0].physicalLocation.artifactLocation.uri,
+        line: .locations[0].physicalLocation.region.startLine,
+        message: .message.text,
+        owasp: (.properties.standardReference // "Various"),
+        remediation: "Fix security issue in code"
+    }] | unique_by([.category, .file, .line])' "$PHPCS_SECURITY_JSON" 2>/dev/null || echo "[]")
 }
 
 # Resolve the gate verdict from the severity counts AND the coverage of the scan.
@@ -186,7 +256,9 @@ clear_stale_report() {
 #   fail_from 1    semgrep, trivy — those exact binaries' exit tables were verified
 #                  (semgrep 1.172.0, trivy 0.73.0), and neither changes its status on
 #                  findings, so ANY non-zero really does mean the run failed.
-#   fail_from 126  php-security-linter, psalm, security_review — exit tables NOT verified
+#   fail_from 2    php-security-linter (php-sl 3.2.0.7): 1 means findings, 2 and up
+#                  mean the scan is missing or partial.
+#   fail_from 126  psalm, security_review — exit tables NOT verified
 #                  here, and psalm and drush both exit non-zero when they FIND something.
 #                  A low threshold there would convert every real finding into a fake
 #                  "tool failed". Only shell-level failures (126/127, 128+N) are read
@@ -516,6 +588,8 @@ if [ -n "$CHANGED_FILE" ]; then
             SEMGREP_EXIT=$?
             set -e
 
+            semgrep_add_drupal_files "$SEMGREP_JSON" < <(printf '%s\n' "${RELEVANT_FILES[@]}")
+
             # Verified against semgrep 1.172.0: findings do NOT change the exit status
             # unless --error is passed, so exit 0 means it ran and ANY non-zero means it
             # failed. It still writes a report in those cases, with results empty and the
@@ -588,48 +662,45 @@ if [ -n "$CHANGED_FILE" ]; then
         # resolver is also what decides whether to dispatch into the container or run it
         # on the host. Its findings arrive on stdout, captured by a host-side
         # redirection, so the runner does not change anything below.
-        if resolve_analyzer php-security-linter; then
-            RAN_ANALYZERS=$((RAN_ANALYZERS + 1))
-            set +e
-            # shellcheck disable=SC2046
-            "${ANALYZER_CMD[@]}" scan \
-                "${RELEVANT_FILES[@]}" \
-                --format=json \
-                2>/dev/null > "$PHPCS_SECURITY_JSON"
-            PHPCS_SEC_EXIT=$?
-            set -e
-
-            # Exit table for yousha/php-security-linter not verified here, so only a
-            # shell-level failure is read from the status; the report decides the rest.
-            # The redirection creates the file before the tool runs, so an empty file
-            # means it emitted nothing at all.
-            resolve_tool_result "$PHPCS_SECURITY_JSON" "$PHPCS_SEC_EXIT" 126 \
-                '[.files // {} | to_entries[] | .value.messages[]] | length'
-
-            if [ "$TOOL_FAILED" -eq 1 ]; then
-                echo -e "  ${YELLOW}[SKIP]${NC} php-security-linter produced no usable report (exit ${PHPCS_SEC_EXIT})"
+        PSL_FILES=()
+        for f in "${RELEVANT_FILES[@]}"; do
+            [[ "$f" == *.php ]] && PSL_FILES+=("$f")
+        done
+        if resolve_analyzer php-security-linter php-sl; then
+            if [ "${#PSL_FILES[@]}" -eq 0 ]; then
+                echo -e "  ${YELLOW}No .php file in the changed set — php-security-linter reads nothing else${NC}"
                 SKIPPED_TOOLS+=("php-security-linter")
-                PHPCS_ISSUES="[]"
+                SCOPED_OUT_TOOLS+=("php-security-linter")
             else
-                PHPCS_ISSUES=$(jq '[.files // {} | to_entries[] | .key as $file | .value.messages[] | {
-                    category: ("PHPCS Security - " + (.source // "Unknown")),
-                    severity: (if .type == "ERROR" then "high" else "medium" end),
-                    file: $file,
-                    line: .line,
-                    message: .message,
-                    owasp: "Various",
-                    remediation: "Fix security issue in code"
-                }]' "$PHPCS_SECURITY_JSON" 2>/dev/null || echo "[]")
+                RAN_ANALYZERS=$((RAN_ANALYZERS + 1))
+                PSL_DIRS=()
+                while IFS= read -r d; do
+                    PSL_DIRS+=("$d")
+                done < <(for f in "${PSL_FILES[@]}"; do dirname "$f"; done | sort -u)
+                PHPCS_SEC_CMD=("${ANALYZER_CMD[@]}")
+                # A changed file near the root would otherwise pull core and contrib in.
+                psl_scan "node_modules,contrib${CHANGED_ROOT_PREFIX:+,${CHANGED_ROOT_PREFIX}core}" "${PSL_DIRS[@]}"
 
-                PHPCS_COUNT=$(echo "$PHPCS_ISSUES" | jq 'length' 2>/dev/null || echo "0")
-                if [ "$PHPCS_COUNT" -gt 0 ]; then
-                    echo -e "  ${YELLOW}Found ${PHPCS_COUNT} PHPCS security issues${NC}"
-                    PHPCS_HIGH=$(echo "$PHPCS_ISSUES" | jq '[.[] | select(.severity == "high")] | length' 2>/dev/null || echo "0")
-                    PHPCS_MED=$(echo "$PHPCS_ISSUES" | jq '[.[] | select(.severity == "medium")] | length' 2>/dev/null || echo "0")
-                    HIGH_COUNT=$((HIGH_COUNT + PHPCS_HIGH))
-                    MEDIUM_COUNT=$((MEDIUM_COUNT + PHPCS_MED))
+                if [ "$TOOL_FAILED" -eq 1 ]; then
+                    echo -e "  ${YELLOW}[SKIP]${NC} php-security-linter produced no usable report (exit ${PHPCS_SEC_EXIT})"
+                    SKIPPED_TOOLS+=("php-security-linter")
                 else
-                    echo -e "  ${GREEN}No PHPCS security issues${NC}"
+                    # A directory run also reads the neighbours of a changed file.
+                    PHPCS_ISSUES=$(jq --argjson changed "$(to_json_array "${PSL_FILES[@]#./}")" \
+                        '[.[] | select(.file as $f | $changed | index($f))]' <<< "$PHPCS_ISSUES")
+
+                    PHPCS_COUNT=$(echo "$PHPCS_ISSUES" | jq 'length' 2>/dev/null || echo "0")
+                    if [ "$PHPCS_COUNT" -gt 0 ]; then
+                        echo -e "  ${YELLOW}Found ${PHPCS_COUNT} PHPCS security issues${NC}"
+                        PHPCS_HIGH=$(echo "$PHPCS_ISSUES" | jq '[.[] | select(.severity == "high")] | length' 2>/dev/null || echo "0")
+                        PHPCS_MED=$(echo "$PHPCS_ISSUES" | jq '[.[] | select(.severity == "medium")] | length' 2>/dev/null || echo "0")
+                        PHPCS_LOW=$(echo "$PHPCS_ISSUES" | jq '[.[] | select(.severity == "low")] | length' 2>/dev/null || echo "0")
+                        HIGH_COUNT=$((HIGH_COUNT + PHPCS_HIGH))
+                        MEDIUM_COUNT=$((MEDIUM_COUNT + PHPCS_MED))
+                        LOW_COUNT=$((LOW_COUNT + PHPCS_LOW))
+                    else
+                        echo -e "  ${GREEN}No PHPCS security issues${NC}"
+                    fi
                 fi
             fi
         else
@@ -1200,7 +1271,7 @@ PHPCS_SECURITY_JSON="${REPORT_DIR}/security/phpcs-security.json"
 # here rather than inside each arm also means the two arms cannot come to disagree, and
 # keeps the resolver's own ANALYZER_CMD from being clobbered by the psalm block below
 # before this one has used it.
-if resolve_analyzer php-security-linter; then
+if resolve_analyzer php-security-linter php-sl; then
     PHPCS_SEC_PRESENT=1
     PHPCS_SEC_CMD=("${ANALYZER_CMD[@]}")
 else
@@ -1227,37 +1298,12 @@ if [ "$PHPCS_SEC_PRESENT" -eq 1 ] && [ "${#SEC_SCAN_PATHS[@]}" -eq 0 ]; then
     UNMEASURED_TOOLS+=("php-security-linter")
     PHPCS_ISSUES="[]"
 elif [ "$PHPCS_SEC_PRESENT" -eq 1 ]; then
-    set +e
-    "${PHPCS_SEC_CMD[@]}" scan \
-        "${SEC_SCAN_PATHS[@]}" \
-        --format=json \
-        2>/dev/null > "$PHPCS_SECURITY_JSON"
-    PHPCS_SEC_EXIT=$?
-    set -e
-
-    # The exit table for yousha/php-security-linter was not verified here, so only a
-    # shell-level failure (126/127, 128+N) is read from the status; everything else is
-    # decided by the report. It writes a JSON document whenever it runs, and the
-    # redirection above creates the file before it starts, so an empty file means it
-    # produced no output at all.
-    resolve_tool_result "$PHPCS_SECURITY_JSON" "$PHPCS_SEC_EXIT" 126 \
-        '[.files // {} | to_entries[] | .value.messages[]] | length'
+    psl_scan "node_modules,contrib" "${SEC_SCAN_PATHS[@]}"
 
     if [ "$TOOL_FAILED" -eq 1 ]; then
         echo -e "  ${YELLOW}[SKIP]${NC} php-security-linter produced no usable report (exit ${PHPCS_SEC_EXIT})"
         SKIPPED_TOOLS+=("php-security-linter")
-        PHPCS_ISSUES="[]"
     else
-        PHPCS_ISSUES=$(jq '[.files // {} | to_entries[] | .key as $file | .value.messages[] | {
-            category: ("PHPCS Security - " + (.source // "Unknown")),
-            severity: (if .type == "ERROR" then "high" else "medium" end),
-            file: $file,
-            line: .line,
-            message: .message,
-            owasp: "Various",
-            remediation: "Fix security issue in code"
-        }]' "$PHPCS_SECURITY_JSON" 2>/dev/null || echo "[]")
-
         PHPCS_COUNT=$(echo "$PHPCS_ISSUES" | jq 'length' 2>/dev/null || echo "0")
         if [ "$PHPCS_COUNT" -gt 0 ]; then
             echo -e "  ${YELLOW}Found ${PHPCS_COUNT} PHPCS security issues${NC}"
@@ -1266,6 +1312,8 @@ elif [ "$PHPCS_SEC_PRESENT" -eq 1 ]; then
             PHPCS_MED=$(echo "$PHPCS_ISSUES" | jq '[.[] | select(.severity == "medium")] | length' 2>/dev/null || echo "0")
             HIGH_COUNT=$((HIGH_COUNT + PHPCS_HIGH))
             MEDIUM_COUNT=$((MEDIUM_COUNT + PHPCS_MED))
+            PHPCS_LOW=$(echo "$PHPCS_ISSUES" | jq '[.[] | select(.severity == "low")] | length' 2>/dev/null || echo "0")
+            LOW_COUNT=$((LOW_COUNT + PHPCS_LOW))
         else
             echo -e "  ${GREEN}No PHPCS security issues${NC}"
         fi
@@ -1282,7 +1330,14 @@ echo -e "${BLUE}[4/10]${NC} Running Psalm taint analysis..."
 # =====================
 PSALM_TAINT_JSON="${REPORT_DIR}/security/psalm-taint.json"
 
-if resolve_analyzer psalm; then
+if [ "${#SEC_SCAN_PATHS[@]}" -eq 0 ] && resolve_analyzer psalm; then
+    # psalm.xml tolerates a missing directory, so with none it would report no errors.
+    cqt_unmeasured "psalm was not run: no custom code path exists" \
+        "${SEC_MISSING_PATHS[@]+"${SEC_MISSING_PATHS[@]}"}"
+    SKIPPED_TOOLS+=("psalm")
+    UNMEASURED_TOOLS+=("psalm")
+    PSALM_ISSUES="[]"
+elif resolve_analyzer psalm; then
     PSALM_CMD=("${ANALYZER_CMD[@]}")
     PSALM_RUNNER="$ANALYZER_RUNNER"
     # Check if psalm.xml exists, if not create minimal config
@@ -1321,10 +1376,19 @@ if resolve_analyzer psalm; then
     xmlns="https://getpsalm.org/schema/config"
     xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
 >
-    <projectFiles>
+    <fileExtensions>
+        <extension name=".php" />
+        <extension name=".module" />
+        <extension name=".install" />
+        <extension name=".inc" />
+        <extension name=".profile" />
+        <extension name=".theme" />
+        <extension name=".engine" />
+    </fileExtensions>
+    <projectFiles allowMissingFiles="true">
         <directory name="@CQT_MODULES@" />
         <directory name="@CQT_THEMES@" />
-        <ignoreFiles>
+        <ignoreFiles allowMissingFiles="true">
             <!--
               Somebody else's code, vendored into this tree. `vendor` alone left psalm
               analysing every bundled dependency under a custom module or theme and
@@ -1561,7 +1625,7 @@ if ddev drush pm:list --filter=security_review --format=json 2>/dev/null | jq -e
     # from the status and the report decides the rest. The redirection creates the file
     # before drush runs, so an empty file means it emitted nothing.
     resolve_tool_result "$SECREVIEW_JSON" "$SECREVIEW_EXIT" 126 \
-        '[.[] | select(.result == "fail")] | length'
+        '[.[] | select(.status == "failed" or .result == "fail")] | length'
 
     if [ "$TOOL_FAILED" -eq 1 ]; then
         echo -e "  ${YELLOW}[SKIP]${NC} security-review produced no usable report (exit ${SECREVIEW_EXIT})"
@@ -1572,12 +1636,14 @@ if ddev drush pm:list --filter=security_review --format=json 2>/dev/null | jq -e
         if [ "$FAILED_CHECKS" -gt 0 ]; then
             echo -e "  ${YELLOW}${FAILED_CHECKS} security review checks failed${NC}"
 
-            SECREVIEW_ISSUES=$(jq '[.[] | select(.result == "fail") | {
+            SECREVIEW_ISSUES=$(jq '[to_entries[]
+                | select(.value.status == "failed" or .value.result == "fail") | {
                 category: "Drupal Configuration",
                 severity: "medium",
                 file: "Configuration",
                 line: 0,
-                message: (.title + ": " + (.findings[0] // "Review required")),
+                message: ((.value.title // (.key | tostring)) + ": "
+                    + (.value.findings[0] // .value.message // "Review required")),
                 owasp: "A05:2021",
                 remediation: "Check Drupal security review report"
             }]' "$SECREVIEW_JSON" 2>/dev/null || echo "[]")
@@ -1632,6 +1698,10 @@ elif [ -n "$SEMGREP_RUNNER" ]; then
     fi
     SEMGREP_EXIT=$?
     set -e
+
+    semgrep_add_drupal_files "$SEMGREP_JSON" < <(find "${SEC_SCAN_PATHS[@]}" \
+        \( -name vendor -o -name node_modules -o -name bower_components -o -name contrib \) \
+        -prune -o -type f -print)
 
     # Verified against semgrep 1.172.0 (same fact the Next.js gate records): findings do
     # NOT change the exit status unless --error is passed, so exit 0 means it ran and ANY
