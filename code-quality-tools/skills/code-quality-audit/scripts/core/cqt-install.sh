@@ -201,7 +201,7 @@ stage_isolated() {
     printf -- '-- isolated scope\n'
     pkg "${COMPOSER_CMD[@]}" require --dev --no-interaction \
         "${ISOLATION_PKG}${ISOLATION_CONSTRAINT:+:${ISOLATION_CONSTRAINT}}"
-    pkg "${COMPOSER_CMD[@]}" config "${ISOLATION_FORWARD}" true
+    pkg "${COMPOSER_CMD[@]}" config --json "${ISOLATION_FORWARD}" true
     for spec in "${ISOLATED_SPECS[@]}"; do
         [ -n "${spec}" ] || continue
         id="${spec%%:*}"

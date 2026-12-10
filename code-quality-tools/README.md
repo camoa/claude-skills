@@ -106,7 +106,7 @@ ddev composer require --dev \
 ```bash
 # Isolated scope: one bin namespace per tool.
 ddev composer require --dev bamarni/composer-bin-plugin:^1.9
-ddev composer config extra.bamarni-bin.forward-command true
+ddev composer config --json extra.bamarni-bin.forward-command true
 ddev composer bin phpmd require --dev phpmd/phpmd:^2.15
 ddev composer bin phpcpd require --dev systemsdk/phpcpd:^9.0
 ddev composer bin psalm require --dev vimeo/psalm:^6.0

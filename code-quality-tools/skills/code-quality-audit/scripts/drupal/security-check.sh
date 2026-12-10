@@ -1330,7 +1330,14 @@ echo -e "${BLUE}[4/10]${NC} Running Psalm taint analysis..."
 # =====================
 PSALM_TAINT_JSON="${REPORT_DIR}/security/psalm-taint.json"
 
-if resolve_analyzer psalm; then
+if [ "${#SEC_SCAN_PATHS[@]}" -eq 0 ] && resolve_analyzer psalm; then
+    # psalm.xml tolerates a missing directory, so with none it would report no errors.
+    cqt_unmeasured "psalm was not run: no custom code path exists" \
+        "${SEC_MISSING_PATHS[@]+"${SEC_MISSING_PATHS[@]}"}"
+    SKIPPED_TOOLS+=("psalm")
+    UNMEASURED_TOOLS+=("psalm")
+    PSALM_ISSUES="[]"
+elif resolve_analyzer psalm; then
     PSALM_CMD=("${ANALYZER_CMD[@]}")
     PSALM_RUNNER="$ANALYZER_RUNNER"
     # Check if psalm.xml exists, if not create minimal config
@@ -1378,7 +1385,7 @@ if resolve_analyzer psalm; then
         <extension name=".theme" />
         <extension name=".engine" />
     </fileExtensions>
-    <projectFiles>
+    <projectFiles allowMissingFiles="true">
         <directory name="@CQT_MODULES@" />
         <directory name="@CQT_THEMES@" />
         <ignoreFiles allowMissingFiles="true">
@@ -1399,12 +1406,6 @@ if resolve_analyzer psalm; then
     </projectFiles>
 </psalm>
 EOF
-        # Psalm refuses a project directory that does not exist, so only the ones that
-        # do are listed.
-        [ "$SEC_MODULES_STATE" = "ok" ] \
-            || sed -i.cqtbak '/<directory name="@CQT_MODULES@" \/>/d' psalm.xml
-        [ "$(cqt_scan_path_state "${DRUPAL_THEMES_PATH}")" = "ok" ] \
-            || sed -i.cqtbak '/<directory name="@CQT_THEMES@" \/>/d' psalm.xml
         # `|` as the sed delimiter, because the values are paths and contain `/`.
         # `g`: the placeholders now appear more than once each (projectFiles and
         # ignoreFiles), and a substitution without it would leave the ignore list naming

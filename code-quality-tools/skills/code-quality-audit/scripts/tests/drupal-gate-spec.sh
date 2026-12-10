@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # What the Drupal security gate must see: the Drupal PHP extensions, Security Review's
-# "failed" status, the php-sl binary, and a psalm.xml that loads.
+# "failed" status, the php-sl binary, a psalm.xml that loads, and the installer's
+# forward-command value.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -97,14 +98,21 @@ assert_eq "php-sl is run on the modules directory, as SARIF" "yes" \
 assert_eq "its finding carries the project-relative path" "yes" "$(has "$R" 'web/modules/custom/m/src/A.php')"
 assert_eq "psalm.xml reads .module files" "yes" "$(has "$W/psalm.xml" '<extension name=".module" />')"
 assert_eq "psalm.xml tolerates missing vendor folders" "yes" "$(has "$W/psalm.xml" '<ignoreFiles allowMissingFiles="true">')"
-assert_eq "psalm.xml leaves out a themes directory that does not exist" "no" \
+assert_eq "psalm.xml tolerates a missing project directory" "yes" "$(has "$W/psalm.xml" '<projectFiles allowMissingFiles="true">')"
+assert_eq "psalm.xml lists the themes directory before it exists" "yes" \
   "$(has "$W/psalm.xml" '<directory name="web/themes/custom" />')"
 
 W="$(mk_project)"
-mkdir -p "$W/web/themes/custom/t"
+mv "$W/web/modules/custom" "$W/elsewhere"
 run_gate "$W"
-assert_eq "psalm.xml keeps a themes directory that exists" "yes" \
-  "$(has "$W/psalm.xml" '<directory name="web/themes/custom" />')"
+assert_eq "with no custom code directory psalm is unmeasured, not clean" "yes" \
+  "$(has "$W/out.txt" 'psalm was not run: no custom code path exists')"
+
+echo "installed psalm.xml"
+TPL="${ROOT}/../templates/drupal/psalm.xml"
+assert_eq "the autoloader is an attribute, Psalm rejects the element" "yes no" \
+  "$(has "$TPL" 'autoloader="vendor/autoload.php"') $(has "$TPL" '<autoloader>')"
+assert_eq "it tolerates a missing project directory" "yes" "$(has "$TPL" '<projectFiles allowMissingFiles="true">')"
 
 echo "--changed"
 W="$(mk_project)"
@@ -121,6 +129,13 @@ echo web/modules/custom/m/m.module > "$W/changed.txt"
 run_gate "$W" --changed changed.txt
 assert_eq "with no .php file the linter is scoped out, not reported absent" "yes" \
   "$(has "$W/out.txt" 'No .php file in the changed set')"
+
+echo "installer"
+# composer config writes a string without --json, and composer-bin-plugin refuses it.
+PLAN="$(cd "$TMP" && source "${ROOT}/core/cqt-config.sh" && cqt_config_derive drupal web \
+  | PATH="$TMP/bin:$PATH" bash "${ROOT}/core/cqt-install.sh" --config - --dry-run 2>&1)"
+assert_eq "forward-command is written as a boolean" "yes" \
+  "$(grep -qF 'composer config --json extra.bamarni-bin.forward-command true' <<< "$PLAN" && echo yes || echo no)"
 
 echo "Results: ${PASS} passed, ${FAIL} failed"
 [ "$FAIL" -eq 0 ]

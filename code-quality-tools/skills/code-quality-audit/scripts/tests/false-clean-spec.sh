@@ -8512,7 +8512,7 @@ AA_PSALM=1 run_aa "$AA_W1" > /dev/null
 # Scoped to what psalm is told to READ. The ignore list below it is AA1b's subject, and
 # folding the two into one expected string would make either assertion satisfiable by
 # moving a directory between the sections.
-AA_DIRS=$(sed -n '/<projectFiles>/,/<ignoreFiles/p' "$AA_W1/psalm.xml" 2>/dev/null \
+AA_DIRS=$(sed -n '/<projectFiles/,/<ignoreFiles/p' "$AA_W1/psalm.xml" 2>/dev/null \
   | grep -o 'name="[^"]*"' | paste -sd, - | tr -d '\n')
 assert_eq "[security] the generated psalm.xml points at the layout that was detected" \
   'name="docroot/modules/custom",name="docroot/themes/custom"' "$AA_DIRS"
@@ -10646,7 +10646,7 @@ if [[ -f "$CQTINSTALL" ]]; then
   assert_eq "[IN-H] a psalm.xml template ships" "yes" "$([[ -f "$H_PSALM" ]] && echo yes || echo no)"
   if [[ -f "$H_PSALM" ]]; then
     assert_eq "[IN-H] it hands an isolated Psalm the project's autoloader explicitly" "yes" \
-      "$(u_has "$(cat "$H_PSALM")" "<autoloader>vendor/autoload.php</autoloader>")"
+      "$(u_has "$(cat "$H_PSALM")" 'autoloader="vendor/autoload.php"')"
   fi
 
   # ── every template still parses as its own format, tokens unsubstituted ──

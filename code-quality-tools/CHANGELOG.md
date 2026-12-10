@@ -11,8 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The Drupal gate did not read `.module`, `.install` and the other Drupal PHP files with Semgrep or Psalm.** An `eval($_GET[...])` in a `.module` file passed. Those files now get a second Semgrep pass with `--scan-unknown-extensions`, keeping PHP and generic results only, because the flag applies every language's rules to them. The generated `psalm.xml` and the template list them in `<fileExtensions>`.
 - **Failed Security Review checks were reported as passed.** The gate filtered on `.result == "fail"`; Security Review 3.x returns `status: "failed"` with a `message`.
-- **PHP Security Linter never ran.** `yousha/php-security-linter` ships `bin/php-sl`, which takes `--path <directory>` and writes text or SARIF. The catalog, the resolver, the gate and the CI template expected a `php-security-linter` binary with a `scan` command, which the package does not provide. It reads `*.php` files only.
-- **The `psalm.xml` written by the gate did not load** when `web/themes/custom` or a `*/vendor` folder was missing. A `psalm.xml` already written by an earlier version is not rewritten: delete it to get the new one.
+- **PHP Security Linter never ran.** `yousha/php-security-linter` ships `bin/php-sl`, which takes `--path <directory>` and writes text or SARIF. The catalog, the resolver, the gate and the CI template expected a `php-security-linter` binary with a `scan` command, which the package does not provide. It reads `*.php` files only. The constraint is now `^3.2`: 3.1.7.5 and 3.1.8.6 ignore `--format=sarif`, print text and exit 0.
+- **The `psalm.xml` written by the gate did not load** when `web/themes/custom` or a `*/vendor` folder was missing. Both custom directories are now always listed with `allowMissingFiles`, so a theme added later is scanned. With neither directory, Psalm is reported as not run.
+- **Psalm never ran on a project set up by the installer.** The `psalm.xml` template passed the autoloader as an `<autoloader>` element, which Psalm rejects; it is an attribute of `<psalm>`. A `psalm.xml` already written by an earlier version is not rewritten: delete it, or run the installer again.
+- **The installer could not install the isolated tools.** `composer config extra.bamarni-bin.forward-command true` writes the string `"true"`, which `bamarni/composer-bin-plugin` 1.9.1 refuses, so every `composer bin` call failed. The installer, the CI template and the docs now pass `--json`.
 
 ## [3.11.0] - 2026-09-06
 

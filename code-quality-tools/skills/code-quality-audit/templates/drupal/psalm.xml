@@ -37,11 +37,10 @@
     xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
     errorLevel="4"
     resolveFromConfigFile="true"
+    autoloader="vendor/autoload.php"
     findUnusedBaselineEntry="false"
     findUnusedCode="false"
 >
-    <autoloader>vendor/autoload.php</autoloader>
-
     <fileExtensions>
         <extension name=".php" />
         <extension name=".module" />
@@ -52,7 +51,7 @@
         <extension name=".engine" />
     </fileExtensions>
 
-    <projectFiles>
+    <projectFiles allowMissingFiles="true">
         <directory name="{{MODULES_PATH}}" />
         <directory name="{{THEMES_PATH}}" />
         <ignoreFiles allowMissingFiles="true">
