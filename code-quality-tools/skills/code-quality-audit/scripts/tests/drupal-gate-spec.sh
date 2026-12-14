@@ -157,5 +157,18 @@ assert_eq "a refused package does not keep the others out" "yes" \
   "$(grep -E '^require .*drupal/core-dev' "$TMP/inst/stub.log" | grep -qvF 'roave/' && echo yes || echo no)"
 assert_eq "and the install still reports the failure" "1" "$INST_RC"
 
+# php-sl matches --exclude as path segments of the file's ABSOLUTE path, so a bare
+# "contrib" empties the scan of a project that merely sits under a contrib/ directory.
+echo "php-sl exclusions"
+eval "$(sed -n '/^psl_exclude_paths()/,/^}/p' "$SEC")"
+PX="$TMP/contrib/site"
+mkdir -p "$PX/web/modules/custom/m/contrib" "$PX/web/modules/custom/m/node_modules"
+EXCL="$(cd "$PX" && psl_exclude_paths web/modules/custom contrib,node_modules,web/core 2>/dev/null)"
+assert_eq "bare names become paths below the scanned directory" \
+  "web/core web/modules/custom/m/contrib web/modules/custom/m/node_modules" \
+  "$(tr ',' '\n' <<< "$EXCL" | sort | tr '\n' ' ' | sed 's/ $//')"
+assert_eq "no bare 'contrib' is left to match a parent directory" "no" \
+  "$(grep -qE '(^|,)(contrib|node_modules)(,|$)' <<< "$EXCL" && echo yes || echo no)"
+
 echo "Results: ${PASS} passed, ${FAIL} failed"
 [ "$FAIL" -eq 0 ]

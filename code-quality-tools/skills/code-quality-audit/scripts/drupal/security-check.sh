@@ -135,19 +135,43 @@ to_json_array() {
     fi
 }
 
+# php-sl matches --exclude against the file's ABSOLUTE path, as a run of path segments
+# anywhere in it. A bare "contrib" therefore drops every file of a project that merely
+# sits under a directory named contrib, and the run reads as clean. Bare names are
+# resolved to the matching directories below the scanned one, as paths from the project
+# root, which only match inside the project. Items with a "/" are kept as they are.
+# psl_exclude_paths <dir> <name,name,...> prints the comma-separated result. Limit: when
+# <dir> is ".", a found directory is a bare name again.
+psl_exclude_paths() {
+    local dir="$1" item found out=()
+    while IFS= read -r item; do
+        [ -n "$item" ] || continue
+        if [[ "$item" == */* ]]; then
+            out+=("$item")
+            continue
+        fi
+        while IFS= read -r found; do
+            out+=("${found#./}")
+        done < <(find "$dir" -mindepth 1 -type d -name "$item" -prune 2>/dev/null)
+    done < <(tr ',' '\n' <<< "$2")
+    local IFS=,
+    printf '%s' "${out[*]-}"
+}
+
 # php-sl takes one directory per run, reads only *.php, and writes SARIF with paths
 # relative to that directory. psl_scan <exclude-list> <dir>... runs PHPCS_SEC_CMD on
 # each, merges the runs into PHPCS_SECURITY_JSON with project-relative paths and sets
 # PHPCS_ISSUES. Exit status of php-sl: 0 clean, 1 findings, 2 usage, 3 fatal, 4 partial.
 psl_scan() {
-    local exclude="$1" dir run="${PHPCS_SECURITY_JSON}.run" rc
+    local exclude="$1" dir run="${PHPCS_SECURITY_JSON}.run" rc excl
     shift
     echo '{"version":"2.1.0","runs":[]}' > "$PHPCS_SECURITY_JSON"
     PHPCS_SEC_EXIT=0
     PHPCS_ISSUES="[]"
     for dir in "$@"; do
+        excl="$(psl_exclude_paths "$dir" "$exclude")"
         set +e
-        "${PHPCS_SEC_CMD[@]}" --path "$dir" --format=sarif --exclude="$exclude" 2>/dev/null > "$run"
+        "${PHPCS_SEC_CMD[@]}" --path "$dir" --format=sarif ${excl:+--exclude="$excl"} 2>/dev/null > "$run"
         rc=$?
         set -e
         resolve_tool_result "$run" "$rc" 2 '[.runs[].results[]] | length'
