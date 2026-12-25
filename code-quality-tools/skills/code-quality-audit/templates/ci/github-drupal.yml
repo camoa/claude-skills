@@ -63,11 +63,11 @@ jobs:
       - name: Install quality tools (isolated scope)
         run: |
           ddev composer require --dev bamarni/composer-bin-plugin:^1.9 --no-interaction
-          ddev composer config extra.bamarni-bin.forward-command true
+          ddev composer config --json extra.bamarni-bin.forward-command true
           ddev composer bin phpmd require --dev phpmd/phpmd:^2.15
           ddev composer bin phpcpd require --dev systemsdk/phpcpd:^9.0
           ddev composer bin psalm require --dev vimeo/psalm:^6.0
-          ddev composer bin php-security-linter require --dev yousha/php-security-linter:^3.1
+          ddev composer bin php-security-linter require --dev yousha/php-security-linter:^3.2
 
       # =====================
       # Static Analysis
@@ -141,9 +141,11 @@ jobs:
 
       - name: PHP Security Linter (OWASP/CIS)
         run: |
-          ddev exec vendor-bin/php-security-linter/vendor/bin/php-security-linter scan \
-            web/modules/custom web/themes/custom \
-            --format=github
+          # php-sl takes one directory per run; findings in one must not skip the other.
+          rc=0
+          ddev exec vendor/bin/php-sl --path web/modules/custom || rc=1
+          ddev exec vendor/bin/php-sl --path web/themes/custom || rc=1
+          exit $rc
         continue-on-error: true
 
       - name: Drush Security Advisories

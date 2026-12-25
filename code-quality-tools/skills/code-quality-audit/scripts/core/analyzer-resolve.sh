@@ -52,13 +52,15 @@ resolve_composer_global_bin() {
 # Returns 1 when the tool is nowhere at all, which is an EXPECTED absence: the gate
 # runs what IS available and records absences in the report.
 resolve_analyzer() {
-    local tool="$1"
+    # $2 is the binary name when it differs from the tool id, which still names the
+    # vendor-bin namespace.
+    local tool="$1" bin="${2:-$1}"
     ANALYZER_CMD=()
     ANALYZER_RUNNER=""
 
-    if ddev exec test -f "vendor/bin/$tool" &> /dev/null; then
+    if ddev exec test -f "vendor/bin/$bin" &> /dev/null; then
         ANALYZER_RUNNER="container"
-        ANALYZER_CMD=(ddev exec "vendor/bin/$tool")
+        ANALYZER_CMD=(ddev exec "vendor/bin/$bin")
         return 0
     fi
 
@@ -72,22 +74,22 @@ resolve_analyzer() {
     # last, so an isolated install is preferred over whatever the machine happens to
     # have. One lookup added to the resolver that already exists; nothing new resolves
     # paths, so nothing new can resolve them differently.
-    if ddev exec test -f "vendor-bin/$tool/vendor/bin/$tool" &> /dev/null; then
+    if ddev exec test -f "vendor-bin/$tool/vendor/bin/$bin" &> /dev/null; then
         ANALYZER_RUNNER="container"
-        ANALYZER_CMD=(ddev exec "vendor-bin/$tool/vendor/bin/$tool")
+        ANALYZER_CMD=(ddev exec "vendor-bin/$tool/vendor/bin/$bin")
         return 0
     fi
 
-    if command -v "$tool" &> /dev/null; then
+    if command -v "$bin" &> /dev/null; then
         ANALYZER_RUNNER="host"
-        ANALYZER_CMD=("$tool")
+        ANALYZER_CMD=("$bin")
         return 0
     fi
 
     resolve_composer_global_bin
-    if [ -n "$COMPOSER_GLOBAL_BIN" ] && [ -x "${COMPOSER_GLOBAL_BIN}/${tool}" ]; then
+    if [ -n "$COMPOSER_GLOBAL_BIN" ] && [ -x "${COMPOSER_GLOBAL_BIN}/${bin}" ]; then
         ANALYZER_RUNNER="host"
-        ANALYZER_CMD=("${COMPOSER_GLOBAL_BIN}/${tool}")
+        ANALYZER_CMD=("${COMPOSER_GLOBAL_BIN}/${bin}")
         return 0
     fi
 

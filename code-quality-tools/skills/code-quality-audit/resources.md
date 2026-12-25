@@ -66,7 +66,7 @@ agree with the site's:
 
 ```bash
 composer require --dev bamarni/composer-bin-plugin:^1.9
-composer config extra.bamarni-bin.forward-command true
+composer config --json extra.bamarni-bin.forward-command true
 composer bin phpmd require --dev phpmd/phpmd:^2.15
 composer bin phpcpd require --dev systemsdk/phpcpd:^9.0
 ```
