@@ -1,4 +1,4 @@
-# Contributing to claude-plugin-checks
+# Contributing to plugin-checks
 
 ## The one rule that decides what belongs here
 

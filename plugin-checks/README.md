@@ -1,4 +1,4 @@
-# claude-plugin-checks
+# plugin-checks
 
 One command that runs every plugin check available on your machine, and three of
 its own that nothing else performs.
@@ -14,6 +14,10 @@ python3 scripts/check.py path/to/plugin [--only P,E01,S]
 ```
 
 Or ask Claude to check a plugin and the `check` skill runs the same thing.
+
+Until version 5.0.0 this plugin was named `claude-plugin-checks`. Claude Code now
+reserves names that start with `claude-`, so install `plugin-checks@camoa-skills`
+and remove the old one.
 
 ## Why it is this small
 

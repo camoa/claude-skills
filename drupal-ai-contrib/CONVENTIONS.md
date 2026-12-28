@@ -109,7 +109,7 @@ Two contracts govern the `review` → `submit` boundary (v0.4.0):
 
 ## Release hygiene
 
-- Run `bash claude-plugin-checks/scripts/run-checks.sh drupal-ai-contrib --strict` before
+- Run `bash plugin-checks/scripts/run-checks.sh drupal-ai-contrib --strict` before
   every release. It runs `claude plugin validate`, plugin-dev's linters, and the
   containment, external-component and structure-consistency checks; `--strict` promotes
   warnings to errors so nothing slips into a release as a tolerated warning. A release is

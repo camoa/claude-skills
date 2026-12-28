@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Claude Code plugins for AI-assisted development: aida, the stack-agnostic development process with a Drupal-flavored reference; the dev-guides navigator; HTMX and AJAX migration; AI-assisted Drupal contribution quality; brand content creation; code quality auditing; paper testing; and plugin checks.",
-    "version": "2.1.1"
+    "version": "2.1.2"
   },
   "renames": {
     "ai-dev-assistant": "aida",
@@ -40,10 +40,10 @@
       ]
     },
     {
-      "name": "claude-plugin-checks",
-      "source": "./claude-plugin-checks",
+      "name": "plugin-checks",
+      "source": "./plugin-checks",
       "description": "Runs every plugin check available on your machine and prints what each said, unfiltered: `claude plugin validate`, plugin-dev's hook linter and agent validator, and three checks nothing else performs. Those three read the component files the validator declares but never opens (.mcp.json, .lsp.json, monitors, output styles), catch a file contradicting itself (a tool granted and denied at once, frontmatter not on line one, an execution line inside an example), and scan for home paths and credentials before publishing. Pure structure, so none of it goes stale.",
-      "version": "4.0.0",
+      "version": "5.0.0",
       "author": {
         "name": "camoa"
       },
