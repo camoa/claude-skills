@@ -64,8 +64,9 @@ person's answer, and a test newly broken at finish. They also test the three way
 a stopped work order, the test freeze and the command hook. Each one calls one step directly, on
 records it writes itself. The plugin's scripts run under bash, whatever shell the session uses.
 Live tasks on real projects have run since the betas, and each release fixes the defects they
-found. Copilot CLI, Codex, Cursor, OpenCode and Antigravity are not supported yet. A task to
-support them is open.
+found. Copilot CLI, Codex, Cursor, OpenCode and Antigravity are not supported yet. AIDA's skills
+load in Codex and Cursor, and its guards are reliable only in Claude Code. See
+[PORTABILITY.md](../PORTABILITY.md). A task to support them is open.
 
 ## Installing it
 

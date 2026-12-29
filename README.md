@@ -40,7 +40,7 @@ Each plugin's README has its own requirements, worked examples, and a `docs/usag
 
 ## Using these plugins outside Claude Code
 
-The skills conform to the open [agentskills.io](https://agentskills.io/specification) standard and work in Cursor, Codex CLI, VS Code Copilot, Gemini CLI, Cline, OpenCode, and more. Commands, agents, and hooks are Claude-Code-specific by format but can be emulated. See **[PORTABILITY.md](PORTABILITY.md)** for the full guide and **[CURSOR.md](CURSOR.md)** for the highest-fidelity option.
+Codex and GitHub Copilot CLI read this marketplace directly. Cursor loads the plugins that Claude Code has installed, and Antigravity imports them. OpenCode and other tools read the skills, which follow the open [agentskills.io](https://agentskills.io/specification) format. We ran the Codex route, and the Cursor route on a machine with Claude Code. The others come from each tool's documentation, and we invite you to test them and report back. The guards of `aida` are reliable only in Claude Code. See **[PORTABILITY.md](PORTABILITY.md)** for the commands and for what loads on each tool.
 
 ## The plugins, by the problem each solves
 
