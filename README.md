@@ -28,7 +28,7 @@ None of it is perfect. The AI still slips a step past us now and then, and when 
 # Install the plugins you want
 /plugin install aida@camoa-skills                    # pulls dev-guides-navigator automatically
 /plugin install dev-guides-navigator@camoa-skills
-/plugin install claude-plugin-checks@camoa-skills
+/plugin install plugin-checks@camoa-skills
 /plugin install code-quality-tools@camoa-skills
 /plugin install code-paper-test@camoa-skills
 /plugin install drupal-ai-contrib@camoa-skills
@@ -40,7 +40,7 @@ Each plugin's README has its own requirements, worked examples, and a `docs/usag
 
 ## Using these plugins outside Claude Code
 
-The skills conform to the open [agentskills.io](https://agentskills.io/specification) standard and work in Cursor, Codex CLI, VS Code Copilot, Gemini CLI, Cline, OpenCode, and more. Commands, agents, and hooks are Claude-Code-specific by format but can be emulated. See **[PORTABILITY.md](PORTABILITY.md)** for the full guide and **[CURSOR.md](CURSOR.md)** for the highest-fidelity option.
+Codex and GitHub Copilot CLI read this marketplace directly. Cursor loads the plugins that Claude Code has installed, and Antigravity imports them. OpenCode and other tools read the skills, which follow the open [agentskills.io](https://agentskills.io/specification) format. We ran the Codex route, and the Cursor route on a machine with Claude Code. The others come from each tool's documentation, and we invite you to test them and report back. The guards of `aida` are reliable only in Claude Code. See **[PORTABILITY.md](PORTABILITY.md)** for the commands and for what loads on each tool.
 
 ## The plugins, by the problem each solves
 
@@ -50,7 +50,7 @@ The skills conform to the open [agentskills.io](https://agentskills.io/specifica
 
 **[dev-guides-navigator](dev-guides-navigator/README.md)**: *The model writes code from whatever it remembered at training time, which is often out of date.* Routes each task to the current best-practice guide from a catalog of 1200+ atomic decision guides, hash-cached so nothing is re-fetched. Required by `aida`; useful on its own.
 
-**[claude-plugin-checks](claude-plugin-checks/README.md)**: *Checking a Claude Code plugin means remembering which of five tools to run, and none of them opens the component files the manifest points at.* One command that runs them all and prints what each said, plus three checks nothing else performs: the external component files, a file that contradicts itself, and leaked home paths or credentials.
+**[plugin-checks](plugin-checks/README.md)**: *Checking a Claude Code plugin means remembering which of five tools to run, and none of them opens the component files the manifest points at.* One command that runs them all and prints what each said, plus three checks nothing else performs: the external component files, a file that contradicts itself, and leaked home paths or credentials.
 
 ### Checking the work
 

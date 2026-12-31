@@ -63,6 +63,8 @@ Most findings name a repair on the next line. The check changes nothing.
 ## What AIDA does not support
 
 AIDA runs in Claude Code. Copilot CLI, Codex, Cursor, OpenCode and Antigravity are not supported.
+AIDA's skills load in some of them, and its guards are not reliable there. See
+[PORTABILITY.md](../../../PORTABILITY.md).
 The plugin's scripts run under bash, whatever shell your session uses.
 
 Next: [create your first project](first-project.md).

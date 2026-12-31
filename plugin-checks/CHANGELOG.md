@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.0] - 2026-12-28
+
+Renamed from `claude-plugin-checks` to `plugin-checks`. Nothing else changed.
+
+### Why
+
+`claude plugin validate` now refuses a third-party plugin whose name starts with
+`claude-`, because such a name passes as one of Anthropic's own. The old name failed
+that check on the plugin and on its catalog entry.
+
+### What you must do
+
+- Uninstall `claude-plugin-checks@camoa-skills` and install `plugin-checks@camoa-skills`.
+  The old name is no longer in the catalog.
+- The skill is now `plugin-checks:check`.
+- The script path is now `plugin-checks/scripts/run-checks.sh`.
+
 ## [4.0.0] - 2026-09-05
 
 Renamed from `plugin-creation-tools`, reduced to the part worth keeping, and then

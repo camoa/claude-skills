@@ -1,152 +1,176 @@
-# camoa-skills Portability Guide
+# Using these plugins outside Claude Code
 
-**Audience:** Developers — especially Drupal developers — using AI-assisted dev tools **other than Claude Code** who want to use the plugins in this marketplace.
+This page is for people who use an AI coding tool other than Claude Code and want the plugins in
+this marketplace.
 
-**Spec basis:** May 2026. The AGENTS.md, SKILL.md (agentskills.io), and per-tool specs cited here may evolve; this guide is not a maintained living spec mirror.
+## Short version
 
-## TL;DR
+1. **Codex and GitHub Copilot CLI read this marketplace directly.** You add the marketplace and
+   install a plugin with the tool's own commands. No conversion is needed.
+2. **Cursor loads the plugins that Claude Code has installed** on the same machine.
+3. **Antigravity imports Claude Code plugins** with one command.
+4. **OpenCode reads the skills only.** It has no support for Claude Code plugins.
+5. **Hooks behave differently on every tool.** The guards of `aida` are reliable only in Claude
+   Code. Read [AIDA guards outside Claude Code](#aida-guards-outside-claude-code) before you rely
+   on `aida` in another tool.
 
-1. **Skills are portable.** The `skills/` directory in each plugin conforms to the open [agentskills.io](https://agentskills.io/specification) standard. They drop into Cursor, Codex CLI, VS Code Copilot, Gemini CLI, Cline, OpenCode, Windsurf, and others — only the destination folder differs.
-2. **Commands, agents, and hooks are Claude-Code-specific by format**, but their *content* is plain markdown — your AI assistant can convert them on demand. See the Tier 2 section.
-3. **For Cursor specifically**, see [CURSOR.md](CURSOR.md) — Cursor 2.4+ ships near-1:1 native analogs for slash commands, subagents, and hooks, giving the highest emulation fidelity outside Claude Code.
+## How this page was checked
 
-## How to use this guide
+We ran two of these routes. We wrote the others from each tool's own documentation and did not run
+them, because we do not have those tools installed.
 
-Pick a tier based on what you need and how much setup you'll tolerate:
+| Tool | How we checked | Version we ran, or newest version in the documentation | Checked |
+|---|---|---|---|
+| Codex | Ran it | codex-cli 0.172.0 | 2026-12-25 |
+| Cursor command-line tool (`cursor-agent`) | Ran it, on a machine that also has Claude Code | 2026.11.22 and 2026.12.23 | 2026-12-25 |
+| GitHub Copilot CLI | Documentation only | changelog 1.0.129 | 2026-12-25 |
+| Antigravity | Documentation only | command-line tool changelog 1.6.4 | 2026-12-25 |
+| OpenCode | Documentation only | 2.6.7 | 2026-12-25 |
 
-- **Tier 1** = skills only. Lowest effort, works everywhere. Gives you knowledge but not workflow orchestration.
-- **Tier 2** = framework emulation. Higher effort, recovers most of the orchestration value. Best fidelity in Cursor; varies elsewhere.
+If you run one of these routes, please [tell us what happened](#tell-us-what-you-find). A report
+that a route works is as useful as a report that it fails.
 
-If you only want one or two specific skills, stop at Tier 1. If you want a plugin's full workflow (gates, multi-step commands, sub-agent coordination), read Tier 2.
+## Install
 
----
+Each example installs `aida`. Replace it with any plugin name from the
+[README](README.md#installation).
 
-## Tier 1 — Skills only (works everywhere)
+### Codex
 
-### What's portable: `SKILL.md` as an open standard
+Ran on 2026-12-25.
 
-Every plugin in this marketplace has a `skills/` directory. Each skill is a folder containing a `SKILL.md` with YAML frontmatter (`name` + `description` required) plus a markdown body. Optional `references/`, `scripts/`, and `assets/` subfolders ship with the skill. This is the [agentskills.io](https://agentskills.io/specification) open standard, originated at Anthropic and now adopted as a portable format by multiple AI dev tools.
+```bash
+codex plugin marketplace add camoa/claude-skills
+codex plugin add aida@camoa-skills
+```
 
-You can copy a skill folder verbatim from any camoa-skills plugin into the destination folder your tool expects, and it will work.
+`codex plugin list` shows every plugin in the marketplace.
 
-### Native SKILL.md support — destination folders
+Codex documentation says that you must trust a plugin's hooks before Codex runs them, inside a
+Codex session. We did not run that step. Our run used the flag that skips hook trust.
 
-| Tool | Project-level destination | User-level destination |
-|---|---|---|
-| Claude Code | `<plugin>/skills/` (already there) | `~/.claude/skills/` |
-| Cursor 2.4+ | `.cursor/skills/<name>/` | `~/.cursor/skills/` |
-| Codex CLI | per [Codex skills docs](https://developers.openai.com/codex/skills) | per docs |
-| VS Code Copilot | per [Copilot agent skills docs](https://code.visualstudio.com/docs/copilot/customization/agent-skills) | per docs |
-| Gemini CLI | per `activate_skill` config; `GEMINI.md` references | per docs |
-| OpenCode | per [OpenCode skills docs](https://opencode.ai/docs/skills) | per docs |
-| Windsurf | per Windsurf skills docs | per docs |
+### Cursor
 
-Follow your tool's own docs for the most current destination path. The SKILL.md file itself is the same.
+Ran on 2026-12-25, on a machine that also has Claude Code.
 
-### Per-plugin portability table
+- **With Claude Code on the same machine:** there is no install step. `cursor-agent` loads every
+  plugin that is installed in Claude Code.
+- **For one session:** `cursor-agent --plugin-dir <path to the plugin folder>`.
+- **Without Claude Code:** not run. Cursor's documentation is now at
+  [docs.grok.com](https://docs.grok.com/build/features/skills-plugins-marketplaces). It says that
+  the newer `grok` command-line tool reads Claude Code marketplaces. It says that `/plugins` opens
+  the list where you install a plugin. `cursor-agent` has `plugin marketplace add <git URL>`, and
+  we found no documented install step after it.
+- **The Cursor editor:** it can import a team marketplace from a GitHub repository. The
+  [plugin reference](https://docs.grok.com/build/agents-window/reference/plugins) says that the
+  repository needs a `.cursor-plugin/marketplace.json` file. This repository does not have one.
 
-| Plugin | Skills | Commands | Agents | Hooks | Tier 1 fit | What ships in Tier 1 |
-|---|---|---|---|---|---|---|
-| **dev-guides-navigator** | 1 | 0 | 0 | yes | **High** | The whole plugin — it's a pure-skill plugin |
-| **code-paper-test** | 1 | 1 | 0 | yes | **Medium** | Paper-testing skill (mental execution methodology) — the `/test` command is the wrapper |
-| **claude-plugin-checks** | 1 | 0 | 0 | no | **High** | One skill over four bash scripts; nothing framework-specific to emulate |
-| **brand-content-design** | 4 | 19 | 1 | yes | **Low–Medium** | Brand-analyst + design-system generation skills; commands provide the user-facing surface |
-| **code-quality-tools** | 1 | 13 | 0 | yes | **Low** | One overarching audit skill; the value is in 13 audit commands (Tier 2) |
-| **drupal-htmx** | 1 | 5 | 3 | yes | **Low** | HTMX-pattern skill; migration commands are the workflow (Tier 2) |
-| **ai-dev-assistant** | 23 | 44 | 10 | yes | **Skills-rich, framework-locked** | 23 skills give knowledge (alignment-reader, project-state-reader, pattern checkers, etc.); the lifecycle orchestration (research → design → implement → review with deterministic gates) is in the commands + agents + hooks |
+### GitHub Copilot CLI
 
-**Honest verdict:** for `dev-guides-navigator`, Tier 1 gives you the entire plugin. For `code-quality-tools` and `drupal-htmx`, Tier 1 alone gives you a fraction of the value. For `ai-dev-assistant`, skills give you reusable knowledge but **not** the deterministic 3-phase lifecycle that's the framework's primary value proposition.
+From documentation. Not run.
 
-### How to install (Tier 1)
+```bash
+copilot plugin marketplace add camoa/claude-skills
+copilot plugin install aida@camoa-skills
+```
 
-1. **Locate the skills you want.** Browse `<plugin>/skills/` in this marketplace. Pick the folders you need.
-2. **Copy to your tool's skills directory.** Match your tool's destination from the table above; follow your tool's docs for the exact path.
-3. **Invoke.** Your tool's skill discovery mechanism will surface the skill by its frontmatter `name` and `description`. Usage depends on the tool — Cursor uses skill cards, Codex CLI uses the `activate_skill` flow, etc.
+GitHub documents that Copilot CLI reads a `.claude-plugin/marketplace.json` file and plugins in
+Claude Code's format.
 
-That's the whole Tier 1 install path. No conversion needed. The same SKILL.md works in every agentskills.io-compatible tool.
+### Antigravity
 
-### Caveat: skills give knowledge, not orchestration
+From documentation. Not run.
 
-A skill is a *capability* — it teaches your AI how to think about something. A plugin's *workflow* (e.g., "first research existing solutions, then design, then implement with gates between phases") lives in commands + agents + hooks, which Tier 1 skips. If you load just the skills, your AI will know the patterns but won't run the lifecycle. That's Tier 2's job.
+If the plugins are installed in Claude Code on the same machine:
 
----
+```bash
+agy plugin import claude
+```
 
-## Tier 2 — Framework emulation (brief overview)
+Otherwise, clone this repository and import one plugin folder:
 
-### Why this exists
+```bash
+git clone https://github.com/camoa/claude-skills
+agy plugin import ./claude-skills/aida
+```
 
-`ai-dev-assistant`'s value isn't its 23 skills — it's the 44 commands + 10 sub-agents + lifecycle hooks + deterministic shell scripts that together enforce a Research → Architecture → Implementation → Review workflow with anti-bypass gates. Skills alone are roughly 10% of that value. Tier 2 explains how to get the other 90% in tools where the surface partially maps.
+### OpenCode
 
-### Per-tool fidelity tier table
+From documentation. Not run. Skills only.
 
-Honest estimate of how much framework-style orchestration you can preserve outside Claude Code, as of May 2026:
+Clone this repository, then add the path of your clone to the `skills` list in
+`~/.config/opencode/opencode.jsonc`:
 
-| Tool | Realistic fidelity | Mechanism |
-|---|---|---|
-| **Cursor 2.4+** | **70–80%** | Native `.cursor/commands/`, `.cursor/agents/`, `.cursor/hooks.json` — see [CURSOR.md](CURSOR.md) |
-| **Codex CLI** | **50–60%** | Native slash commands + native subagents (2026); hooks RFC open ([openai/codex#14882](https://github.com/openai/codex/issues/14882)), so deterministic gate enforcement is missing |
-| **VS Code Copilot / Gemini CLI / Cline** | **30–50%** | Slash commands map (`.github/prompts/`, `.gemini/commands/`, `.clinerules/workflows/`); no sub-agent parallelism; no lifecycle hooks |
-| **JetBrains Junie** | **20–30%** | No slash commands, no sub-agents, no hooks — collapses to `AGENTS.md` + always-on rules |
+```jsonc
+{ "skills": ["<path to your clone>"] }
+```
 
-### Universal pattern: AGENTS.md learn-and-emulate
+OpenCode names a skill by its folder. If two plugins have a skill folder with the same name, one
+replaces the other. OpenCode may also read other markdown files in the clone as skills.
 
-[`AGENTS.md`](https://agents.md/) is a cross-tool standard for project-context instructions, read by Cursor, Codex, Copilot, Junie, Windsurf, and many others. The pattern for emulating a Claude Code plugin's workflow in any AGENTS.md-aware tool:
+### Any other tool that reads `SKILL.md`
 
-1. **Drop an `AGENTS.md` at your project root.** Reference the camoa-skills plugins you've installed (paths or vendored copies).
-2. **Point your AI at the plugin's `commands/` and `agents/` directories.** These are markdown files — your AI can read them and treat their bodies as prompts.
-3. **Tell your AI in `AGENTS.md`**: "When the user invokes `/<command>`, read `<plugin>/commands/<command>.md` and follow its body as your prompt." Same pattern for agents: "When you spawn a subagent named `<name>`, use the system prompt in `<plugin>/agents/<name>.md`."
+Each skill here is a folder with a `SKILL.md` file, the form that the open
+[agentskills.io](https://agentskills.io/specification) format describes. Some skills add fields
+that the specification does not list. Copy a folder from `<plugin>/skills/` into the folder where your tool reads skills. A skill gives
+the model knowledge. It does not give you the plugin's commands, agents or hooks.
 
-Your AI handles the rest — frontmatter interpretation, body execution, sub-task spawning, etc. — by reading the canonical Claude Code artifacts directly.
+## What loads on each tool
 
-### Honest disclosure: deterministic gate degradation
+| Tool | Skills | Agents | Hooks |
+|---|---|---|---|
+| Codex | Yes, ran | No, ran. Codex offered only its general subagents | Yes, ran with the flag that skips hook trust |
+| Cursor | Yes, ran, from Claude Code's install | Yes, ran | Yes, ran. Cursor sends its own tool names |
+| Copilot CLI | Documented | Documented | Documented |
+| Antigravity | Documented | Not confirmed | Not confirmed |
+| OpenCode | Documented | No | No |
 
-`ai-dev-assistant` (v4.0+) hardened its quality gates (anti-bypass clauses, mandated wording, audit JSONs) precisely because *hooks* run them — making the gates non-bypassable. In tools without hooks:
+We did not check slash commands on any tool.
 
-- The gates degrade to **soft-nudges in the AI's prompt context**. The AI *can* skip them.
-- **There is no audit trail.** No `_pre-analysis.json` / `_coverage-mapping.json` files get written automatically.
-- "Show verbatim before user choice" semantics depend on AI compliance with the loaded command body, not on a deterministic guard.
+## AIDA guards outside Claude Code
 
-This isn't a reason to skip Tier 2 — it's a reason to **know what you're losing**. In Cursor (with hooks), the spine is preserved. In Junie (no hooks), it's gone.
+`aida` promises that some actions are refused: an edit to a frozen test, a write outside the files
+a role owns, a destructive git command. Hooks enforce those promises, and the hooks expect Claude
+Code's tool names and fields.
 
-### See CURSOR.md for the highest-fidelity option
+**Outside Claude Code, treat `aida` as a set of skills with no reliable enforcement.** The skills
+still guide the model, and the model can skip a step that a guard would refuse.
 
-If you're on Cursor 2.4+, [CURSOR.md](CURSOR.md) covers the surface mapping in detail and gives you a prompt template for asking *your own AI* to produce the converted `.cursor/` tree on demand. We deliberately don't ship a transformer script — Cursor's formats evolve, and modern AI assistants are perfectly capable of doing the conversion when pointed at the canonical Claude Code artifacts.
+What we know for each tool:
 
----
+- **Cursor, ran in part.** We ran a test plugin in Cursor. Cursor ran its hooks and accepted a
+  refusal. We did not run the guards of `aida` inside Cursor. We read the guard code and gave it
+  payloads in Cursor's form. Cursor names its shell tool `Shell`, and the guards wait for `Bash`,
+  so the guards ignore every shell command. Some checks on file writes still act, and they can
+  refuse a correct write. Nothing tells you this.
+- **Codex, ran in part.** Codex sends a shell command in the same form as Claude Code and accepts
+  a refusal. It sends a file edit as patch text, which the frozen-test guard does not read. The
+  role agents do not load. We did not run the guards of `aida` themselves on Codex.
+- **Copilot CLI, documentation only.** GitHub documents Claude Code's event and tool names. It
+  documents two ways to refuse a call: exit code 2, or a top-level decision field. The guards
+  answer in Claude Code's nested form, and the documentation does not say that Copilot accepts it.
+- **Antigravity, documentation only.** Antigravity blocks a call only when a hook answers in
+  Antigravity's own form. The guards answer in Claude Code's form.
+- **OpenCode.** It runs no Claude Code hooks.
 
-## What does NOT port (anywhere)
+Some other plugins here also have hooks. We did not check those hooks on any other tool.
 
-| Surface | Why it doesn't port |
-|---|---|
-| `plugin.json` + `.claude-plugin/marketplace.json` | Claude Code distribution wrapper — no other tool consumes this schema |
-| Lifecycle behaviors that depend on `session-context-writer`, `hook-cache-status`, etc. | These rely on Claude Code's session-state model and specific hook events |
-| `SessionStart` / `PreCompact` semantics in tools with no equivalent event | Compaction-aware context restoration only works in tools that surface a compaction event to a hook |
+## Tell us what you find
 
-Tier 2 emulation recovers a lot, but it isn't 100% even in Cursor. The doc tier estimates account for these gaps.
+Please [open an issue](https://github.com/camoa/claude-skills/issues/new/choose) and include:
 
-## MCP wiring
-
-**No camoa-skills plugin currently ships an MCP server** (as of May 2026). If a future plugin adds one, MCP itself is universally portable — every major tool listed in this guide is an MCP client. You'd point your tool at the server's `.mcp.json` per the tool's own MCP setup docs.
-
-## FAQ / Caveats
-
-- **Why no transformer script?** Cursor (and others) update their formats periodically. A frozen transformer script would drift. Your AI assistant — including the one already in Cursor — can produce the conversion on demand from the canonical Claude Code artifacts, which keeps the conversion fresh against current schemas.
-- **Why "May 2026 specs"?** Specs evolve. We write to what's true now and link out to the live docs. We don't commit to chasing every update.
-- **Per-tool deep-dives?** Out of scope for this doc. Cursor gets a short sibling ([CURSOR.md](CURSOR.md)) because the fidelity ceiling is genuinely highest there. Other tools follow the AGENTS.md learn-and-emulate pattern above.
-- **Will commands/agents/hooks ever port natively?** Each tool decides. Cursor already has them. Codex CLI has commands + subagents (hooks RFC open). Watch the linked spec sites for live updates.
+- the tool and its version
+- the commands you ran
+- what loaded: skills, agents, commands, hooks
+- what failed, with the message
 
 ## Sources
 
+Documentation checked 2026-12-25.
+
 - [agentskills.io specification](https://agentskills.io/specification)
-- [agentskills GitHub org](https://github.com/agentskills/agentskills)
-- [Anthropic Agent Skills spec (anthropics/skills)](https://github.com/anthropics/skills/blob/main/spec/agent-skills-spec.md)
-- [agents.md (universal AGENTS.md standard)](https://agents.md/)
-- [Claude Code Skills docs](https://code.claude.com/docs/en/skills)
-- [Claude API Agent Skills overview](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)
-- [OpenAI Codex Skills](https://developers.openai.com/codex/skills)
-- [OpenAI Codex AGENTS.md](https://developers.openai.com/codex/guides/agents-md)
-- [VS Code Copilot Agent Skills](https://code.visualstudio.com/docs/copilot/customization/agent-skills)
-- [OpenCode Skills](https://opencode.ai/docs/skills)
-- [Cursor subagents docs](https://cursor.com/docs/context/subagents)
-- [Cursor hooks docs](https://cursor.com/docs/hooks)
-- [Anthropic engineering: Equipping agents with Skills](https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills)
+- Codex: [hooks](https://learn.chatgpt.com/docs/hooks), [plugins](https://developers.openai.com/plugins/build/plugins)
+- Cursor: [skills, plugins and marketplaces](https://docs.grok.com/build/features/skills-plugins-marketplaces), [hooks](https://docs.grok.com/build/agents-window/hooks), [plugin reference](https://docs.grok.com/build/agents-window/reference/plugins)
+- Copilot CLI: [finding and installing plugins](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/plugins-finding-installing), [plugin reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference), [hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference)
+- Antigravity: [documentation](https://antigravity.google/docs)
+- OpenCode: [skills](https://opencode.ai/docs/skills/), [plugins](https://opencode.ai/docs/plugins/)

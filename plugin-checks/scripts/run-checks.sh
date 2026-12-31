@@ -117,14 +117,14 @@ superpowers                         ships no validator; there is nothing to call
 TXT
 
 # --- Ours, one program -------------------------------------------------------
-banner "claude-plugin-checks"
+banner "plugin-checks"
 if command -v python3 >/dev/null 2>&1; then
   # shellcheck disable=SC2086
   python3 "$HERE/check.py" "$DIR" $STRICT >/dev/null
-  record "claude-plugin-checks" $?
+  record "plugin-checks" $?
 else
   echo "python3 is not on PATH, so none of our checks ran"
-  record "claude-plugin-checks" 3
+  record "plugin-checks" 3
 fi
 
 # --- Summary -----------------------------------------------------------------
